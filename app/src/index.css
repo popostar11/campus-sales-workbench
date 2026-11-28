@@ -1,0 +1,127 @@
+@import 'tailwindcss';
+
+/*
+ * 配色：土黄底 + 深墨字（用户指定方向：亮底、文字要清楚）。
+ * 前景/背景是一组对比色：土黄沙地 #c9a674–#e3c9a0，字用近黑的暖墨 #231607，
+ * 卡片对比度 12:1 左右，次要字也在 5:1 以上。
+ * 抬高关系：ink（画布）< ink2（侧栏 / 顶栏）< panel（卡片）< panel2（抽屉 / 弹层）。
+ * 注意：--color-cyan 仍是「主色」槽位名（全站 text-cyan / bg-cyan 都靠它），值是深赭。
+ */
+@theme {
+  --color-ink: #d2b183;
+  --color-ink2: #ddbf94;
+  --color-panel: #e8cfa8;
+  --color-panel2: #f0dcbc;
+  --color-line: #b3925f;
+  --color-line2: #997a49;
+  --color-fg: #1a1005;
+  --color-dim: #3a2714;
+  --color-faint: #52381a;
+  --color-cyan: #64380d;
+  --color-amber: #7d4106;
+  --color-emerald: #235027;
+  --color-rose: #8a2a17;
+  --color-violet: #553166;
+
+  --font-sans: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-ink);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 15px;
+  }
+
+  ::selection {
+    background: rgba(122, 72, 20, 0.18);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #b18d5c transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #b18d5c;
+    border-radius: 9px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #997345;
+    background-clip: content-box;
+  }
+
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-faint);
+  }
+}
+
+@layer components {
+  /* 画布：土黄沙地，右上角一层更亮的暖光。 */
+  .canvas {
+    background:
+      radial-gradient(1100px 620px at 74% -10%, rgba(255, 240, 210, 0.55) 0%, rgba(255, 240, 210, 0) 62%),
+      linear-gradient(180deg, #e0c397 0%, #d2b183 45%, #c8a675 100%);
+  }
+
+  .field {
+    background: var(--color-panel2);
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    padding: 5px 8px;
+    color: var(--color-fg);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .field:focus {
+    border-color: var(--color-cyan);
+  }
+
+  .cell-input {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 3px 5px;
+    color: var(--color-fg);
+    outline: none;
+    width: 100%;
+  }
+
+  .cell-input:hover {
+    border-color: var(--color-line);
+  }
+
+  .cell-input:focus {
+    border-color: var(--color-cyan);
+    background: var(--color-panel2);
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-family: 'Bahnschrift', 'DIN Alternate', 'Segoe UI', var(--font-sans);
+  }
+}
