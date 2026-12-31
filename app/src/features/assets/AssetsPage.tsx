@@ -1,13 +1,52 @@
 import { useState } from 'react';
+import { Pencil, Plus } from 'lucide-react';
 import { useStore } from '../../store';
+import type { Asset } from '../../types';
 import { daysFromToday, todayISO } from '../../lib/format';
-import { Badge, Card, Empty, StatCard } from '../../components/ui';
+import { Badge, Btn, Card, Empty, Field, Modal, StatCard } from '../../components/ui';
 
 const CATEGORIES = ['全部', '资质', '业绩', '授权', '检测报告'] as const;
+const EDIT_CATEGORIES = ['资质', '业绩', '授权', '检测报告'] as const;
+
+const blankAsset = (): Omit<Asset, 'id'> => ({
+  name: '',
+  category: '资质',
+  issuer: '',
+  expiresAt: '',
+  note: '',
+});
 
 export default function AssetsPage() {
   const assets = useStore((s) => s.assets);
+  const addAsset = useStore((s) => s.addAsset);
+  const updateAsset = useStore((s) => s.updateAsset);
   const [cat, setCat] = useState<(typeof CATEGORIES)[number]>('全部');
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Asset | null>(null);
+  const [draft, setDraft] = useState<Omit<Asset, 'id'>>(blankAsset());
+
+  const closeForm = () => {
+    setFormOpen(false);
+    setEditing(null);
+  };
+  const openNew = () => {
+    setEditing(null);
+    setDraft({ ...blankAsset(), category: cat === '全部' ? '资质' : cat });
+    setFormOpen(true);
+  };
+  const openEdit = (a: Asset) => {
+    setEditing(a);
+    setDraft({ name: a.name, category: a.category, issuer: a.issuer, expiresAt: a.expiresAt ?? '', note: a.note });
+    setFormOpen(true);
+  };
+  const save = () => {
+    const name = draft.name.trim();
+    if (!name) return;
+    const payload = { ...draft, name, expiresAt: draft.expiresAt || undefined, note: draft.note.trim() };
+    if (editing) updateAsset(editing.id, payload);
+    else addAsset(payload);
+    closeForm();
+  };
 
   const sorted = [...assets].sort((a, b) => (a.expiresAt ?? '9999').localeCompare(b.expiresAt ?? '9999'));
   const list = sorted.filter((a) => (cat === '全部' ? true : a.category === cat));
@@ -44,6 +83,9 @@ export default function AssetsPage() {
             </span>
           </button>
         ))}
+        <Btn variant="primary" size="sm" className="ml-auto" onClick={openNew}>
+          <Plus size={13} /> 新增资料
+        </Btn>
       </div>
 
       <Card className="overflow-hidden">
@@ -56,6 +98,7 @@ export default function AssetsPage() {
               <th className="w-28 px-2 py-2 text-left font-normal">有效期至</th>
               <th className="w-32 px-2 py-2 text-left font-normal">状态</th>
               <th className="px-3 py-2 text-left font-normal">备注</th>
+              <th className="w-16 px-2 py-2 text-right font-normal">操作</th>
             </tr>
           </thead>
           <tbody>
@@ -77,6 +120,11 @@ export default function AssetsPage() {
                     <Badge tone={tone}>{text}</Badge>
                   </td>
                   <td className="px-3 py-2 text-faint">{a.note || '—'}</td>
+                  <td className="px-2 py-2 text-right">
+                    <Btn size="sm" title="编辑" onClick={() => openEdit(a)}>
+                      <Pencil size={12} />
+                    </Btn>
+                  </td>
                 </tr>
               );
             })}
@@ -88,6 +136,37 @@ export default function AssetsPage() {
       <p className="text-[13px] text-faint">
         今天 {todayISO()}。到期提醒按「剩余天数」算：30 天内黄色，过期红色。投标前先看这一页。
       </p>
+
+      <Modal open={formOpen} onClose={closeForm} title={editing ? '编辑资料' : '新增资料'} width="max-w-xl">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="资料名称" className="col-span-2">
+            <input className="field w-full" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="如：ISO9001 质量管理体系认证" />
+          </Field>
+          <Field label="类别">
+            <select className="field w-full" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value as Asset['category'] })}>
+              {EDIT_CATEGORIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="颁发 / 出具单位">
+            <input className="field w-full" value={draft.issuer} onChange={(e) => setDraft({ ...draft, issuer: e.target.value })} />
+          </Field>
+          <Field label="有效期至（留空=长期有效）">
+            <input type="date" className="field w-full" value={draft.expiresAt ?? ''} onChange={(e) => setDraft({ ...draft, expiresAt: e.target.value })} />
+          </Field>
+          <Field label="备注">
+            <input className="field w-full" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
+          </Field>
+        </div>
+        <div className="mt-4 flex items-center justify-between">
+          <span className="text-[12px] text-faint">保存后到期提醒即时生效</span>
+          <div className="flex gap-2">
+            <Btn onClick={closeForm}>取消</Btn>
+            <Btn variant="primary" onClick={save} disabled={!draft.name.trim()}>保存</Btn>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

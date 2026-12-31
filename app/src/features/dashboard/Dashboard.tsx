@@ -5,14 +5,14 @@ import { daysFromToday, shortDate, todayISO, wan } from '../../lib/format';
 import { STAGES, STAGE_COLOR } from '../../types';
 import { Badge, Btn, Card, Empty, SectionTitle, StatCard } from '../../components/ui';
 import TaskItem from '../../components/TaskItem';
-import type { View } from '../../nav';
+import type { Scope, View } from '../../nav';
 
 export default function Dashboard({
   onOpen,
   goto,
 }: {
   onOpen: (id: string) => void;
-  goto: (v: View) => void;
+  goto: (v: View, s?: Scope) => void;
 }) {
   const opportunities = useStore((s) => s.opportunities);
   const tasks = useStore((s) => s.tasks);
@@ -45,12 +45,16 @@ export default function Dashboard({
 
   return (
     <div className="space-y-4 p-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatCard label="在跟商机额" value={wan(kpis.activeAmount)} hint={`${opportunities.filter((o) => ['lead', 'solution', 'tender', 'bidding'].includes(o.stage)).length} 个项目在推进`} />
-        <StatCard label="加权商机额" value={wan(kpis.weightedAmount)} color="text-cyan" hint="按胜率折算" />
-        <StatCard label="在投标段" value={String(kpis.biddingCount)} unit="个" color="text-amber" hint="本周最需要盯" />
-        <StatCard label="中标未回款" value={wan(kpis.wonNotPaid)} color="text-emerald" hint="中标 + 实施中" />
-        <StatCard label="逾期待办" value={String(kpis.overdueTasks)} unit="条" color={kpis.overdueTasks > 0 ? 'text-rose' : 'text-fg'} hint="超过截止日期" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard
+          label="在跟商机额"
+          value={wan(kpis.activeAmount)}
+          hint={`${opportunities.filter((o) => ['lead', 'solution', 'tender', 'bidding'].includes(o.stage)).length} 个项目在推进`}
+          onClick={() => goto('pipeline', 'active')}
+        />
+        <StatCard label="加权商机额" value={wan(kpis.weightedAmount)} color="text-cyan" hint="按胜率折算" onClick={() => goto('pipeline', 'active')} />
+        <StatCard label="在投标段" value={String(kpis.biddingCount)} unit="个" color="text-amber" hint="本周最需要盯" onClick={() => goto('pipeline', 'bidding')} />
+        <StatCard label="中标未回款" value={wan(kpis.wonNotPaid)} color="text-emerald" hint="中标 + 实施中" onClick={() => goto('pipeline', 'won')} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -82,7 +86,19 @@ export default function Dashboard({
         </Card>
 
         <Card className="p-4">
-          <SectionTitle title="临近投标" desc="30 天内开标" right={<CalendarClock size={14} className="text-faint" />} />
+          <SectionTitle
+            title="临近投标"
+            desc="30 天内开标"
+            right={
+              tenders.length > 0 ? (
+                <Btn size="sm" variant="ghost" onClick={() => goto('pipeline', 'tender-soon')}>
+                  全部 <ArrowRight size={12} />
+                </Btn>
+              ) : (
+                <CalendarClock size={14} className="text-faint" />
+              )
+            }
+          />
           {tenders.length === 0 ? (
             <Empty text="近 30 天没有开标项目" />
           ) : (
@@ -139,7 +155,19 @@ export default function Dashboard({
         </Card>
 
         <Card className="p-4">
-          <SectionTitle title="需要推进" desc="下一步动作已到期" right={<Flame size={14} className="text-rose" />} />
+          <SectionTitle
+            title="需要推进"
+            desc="下一步动作已到期"
+            right={
+              stale.length > 0 ? (
+                <Btn size="sm" variant="ghost" onClick={() => goto('pipeline', 'stale')}>
+                  全部 <ArrowRight size={12} />
+                </Btn>
+              ) : (
+                <Flame size={14} className="text-rose" />
+              )
+            }
+          />
           {stale.length === 0 ? (
             <Empty text="所有商机的下一步都在未来" />
           ) : (

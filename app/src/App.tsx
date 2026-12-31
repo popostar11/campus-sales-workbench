@@ -6,19 +6,21 @@ import {
   Columns3,
   Download,
   FileBadge,
+  GraduationCap,
   LayoutDashboard,
   RotateCcw,
   Sparkles,
   Upload,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { View } from './nav';
+import type { Scope, View } from './nav';
 import { useStore } from './store';
 import { cnDate, todayISO, weekday } from './lib/format';
 import { Btn } from './components/ui';
 import Dashboard from './features/dashboard/Dashboard';
 import Pipeline from './features/pipeline/Pipeline';
 import OpportunityDrawer from './features/pipeline/OpportunityDrawer';
+import CustomersPage from './features/customers/CustomersPage';
 import QuotePage from './features/quote/QuotePage';
 import VendorsPage from './features/vendors/VendorsPage';
 import AssetsPage from './features/assets/AssetsPage';
@@ -28,6 +30,7 @@ import AssistantPanel from './features/assistant/AssistantPanel';
 const NAV: { key: View; label: string; hint: string; icon: LucideIcon }[] = [
   { key: 'dashboard', label: '今日工作台', hint: '今天该干什么', icon: LayoutDashboard },
   { key: 'pipeline', label: '商机看板', hint: '项目推进到哪一步', icon: Columns3 },
+  { key: 'customers', label: '客户', hint: '学校档案 / 联系人', icon: GraduationCap },
   { key: 'quote', label: '报价器', hint: '成本 / 折扣 / 毛利', icon: Calculator },
   { key: 'vendors', label: '合作公司与产品', hint: '厂商授权与价格', icon: Building2 },
   { key: 'assets', label: '招投标资料', hint: '资质 / 业绩 / 授权', icon: FileBadge },
@@ -37,26 +40,36 @@ const NAV: { key: View; label: string; hint: string; icon: LucideIcon }[] = [
 const TITLES: Record<View, string> = {
   dashboard: '今日工作台',
   pipeline: '商机看板',
+  customers: '客户',
   quote: '报价器',
   vendors: '合作公司与产品',
   assets: '招投标资料',
   tasks: '待办',
 };
 
+/** 单文件版（mode=file）停用 AI 助手：没有宿主可代持 Key，不该逼使用者自己填。 */
+const AI_ON = !__WB_NO_AI__;
+
 export default function App() {
-  // 用 hash 记住当前页面，刷新不跳回首页
+  // 用 hash 记住当前页面，刷新不跳回首页；hash 可带 query 传预置筛选：`#pipeline?scope=active`
   const [view, setViewState] = useState<View>(() => {
-    const h = window.location.hash.replace('#', '');
+    const h = window.location.hash.replace('#', '').split('?')[0];
     return (NAV.some((n) => n.key === h) ? h : 'dashboard') as View;
   });
-  const setView = (v: View) => {
+  const [scope, setScopeState] = useState<string>(
+    () => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('scope') ?? '',
+  );
+  const setView = (v: View, s?: Scope) => {
     setViewState(v);
-    window.location.hash = v;
+    setScopeState(s ?? '');
+    window.location.hash = s ? `${v}?scope=${s}` : v;
   };
   const [detailId, setDetailId] = useState<string | null>(
     () => new URLSearchParams(window.location.search).get('open'),
   );
-  const [aiOpen, setAiOpen] = useState(() => new URLSearchParams(window.location.search).get('ai') === '1');
+  const [aiOpen, setAiOpen] = useState(
+    () => AI_ON && new URLSearchParams(window.location.search).get('ai') === '1',
+  );
   const [toast, setToast] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -168,14 +181,16 @@ export default function App() {
             </span>
           </div>
           <div className="flex items-center gap-1">
-            <Btn
-              onClick={() => setAiOpen((v) => !v)}
-              size="sm"
-              variant={aiOpen ? 'primary' : 'outline'}
-              title="AI 助手"
-            >
-              <Sparkles size={13} /> AI
-            </Btn>
+            {AI_ON ? (
+              <Btn
+                onClick={() => setAiOpen((v) => !v)}
+                size="sm"
+                variant={aiOpen ? 'primary' : 'outline'}
+                title="AI 助手"
+              >
+                <Sparkles size={13} /> AI
+              </Btn>
+            ) : null}
             <Btn onClick={onExport} size="sm" variant="outline">
               <Download size={13} /> 导出
             </Btn>
@@ -201,15 +216,16 @@ export default function App() {
 
         <main className="min-h-0 flex-1 overflow-auto">
           {view === 'dashboard' && <Dashboard onOpen={setDetailId} goto={setView} />}
-          {view === 'pipeline' && <Pipeline onOpen={setDetailId} />}
+          {view === 'pipeline' && <Pipeline onOpen={setDetailId} initialScope={scope} />}
+          {view === 'customers' && <CustomersPage />}
           {view === 'quote' && <QuotePage />}
           {view === 'vendors' && <VendorsPage />}
           {view === 'assets' && <AssetsPage />}
-          {view === 'tasks' && <TasksPage onOpen={setDetailId} />}
+          {view === 'tasks' && <TasksPage onOpen={setDetailId} initialScope={scope} />}
         </main>
       </div>
 
-      {aiOpen ? <AssistantPanel onClose={() => setAiOpen(false)} /> : null}
+      {AI_ON && aiOpen ? <AssistantPanel onClose={() => setAiOpen(false)} /> : null}
 
       <OpportunityDrawer id={detailId} onClose={() => setDetailId(null)} />
 

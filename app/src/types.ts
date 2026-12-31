@@ -27,15 +27,15 @@ export const STAGES = {
 export type Stage = keyof typeof STAGES;
 export const STAGE_KEYS = Object.keys(STAGES) as Stage[];
 
-/** 阶段色：暖棕主题下的漏斗色阶（灰 → 藕 → 沙 → 橙 → 苔绿 → 灰青）。 */
+/** 阶段色：深绿底上的浅色调色阶（灰绿 → 藕 → 沙金 → 橙 → 新绿 → 湖青）。 */
 export const STAGE_COLOR: Record<Stage, string> = {
-  lead: '#6b553d',
-  solution: '#5f3f6d',
-  tender: '#7d4e0c',
-  bidding: '#8f4a0c',
-  won: '#2a5c30',
-  delivery: '#1a5257',
-  payment: '#2a5c30',
+  lead: '#b9cfc6',
+  solution: '#cbb0e8',
+  tender: '#ffce7a',
+  bidding: '#ffb56b',
+  won: '#6be3a6',
+  delivery: '#7fd6e8',
+  payment: '#4fd1a5',
 };
 
 export const STANCES = {
@@ -47,10 +47,10 @@ export const STANCES = {
 export type Stance = keyof typeof STANCES;
 
 export const STANCE_COLOR: Record<Stance, string> = {
-  champion: '#2a5c30',
-  support: '#7d4e0c',
-  neutral: '#5f4c3a',
-  blocker: '#97301c',
+  champion: '#6be3a6',
+  support: '#ffce7a',
+  neutral: '#c3d3cb',
+  blocker: '#ff9b84',
 };
 
 export const PRIORITIES = {
@@ -156,6 +156,8 @@ export interface Quote {
   id: string;
   opportunityId: string;
   version: string;
+  /** 版本创建时间（版本管理用；旧数据可能没有） */
+  createdAt?: string;
   lines: QuoteLine[];
   /** 施工安装费，按折后设备额百分比 */
   laborPct: number;
@@ -195,4 +197,8 @@ export interface DataBundle {
   quotes: Quote[];
   tasks: Task[];
   assets: Asset[];
+  /** 负责人字典（E3）：新增值持久化在这里，下拉 = 字典 ∪ 商机去重 */
+  owners: string[];
+  /** 品牌字典（E3）：同上 */
+  brands: string[];
 }

@@ -79,7 +79,7 @@ export function Btn({
   const base =
     'inline-flex items-center justify-center gap-1.5 rounded-md transition-colors select-none disabled:opacity-40 disabled:cursor-not-allowed';
   const variants = {
-    primary: 'bg-cyan text-[#fdf7ec] font-semibold hover:bg-cyan/90',
+    primary: 'bg-cyan text-ink font-semibold hover:bg-cyan/88',
     ghost: 'text-dim hover:text-fg hover:bg-fg/5',
     outline: 'border border-line2 text-dim hover:text-fg hover:border-cyan/50',
     danger: 'text-rose hover:bg-rose/10',
@@ -107,7 +107,7 @@ export function Field({ label, children, className = '' }: { label: string; chil
   );
 }
 
-export function Progress({ value, color = '#6f4012' }: { value: number; color?: string }) {
+export function Progress({ value, color = '#ffffff' }: { value: number; color?: string }) {
   return (
     <div className="h-1 w-full overflow-hidden rounded-full bg-fg/10">
       <div
@@ -124,22 +124,35 @@ export function StatCard({
   unit,
   hint,
   color = 'text-fg',
+  onClick,
 }: {
   label: string;
   value: string;
   unit?: string;
   hint?: string;
   color?: string;
+  /** 传入即变成可点击卡片（下钻入口），hover 提示可跳转。 */
+  onClick?: () => void;
 }) {
-  return (
-    <Card className="px-4 py-3">
+  const inner = (
+    <>
       <div className="text-[13px] text-faint">{label}</div>
       <div className={`num mt-1.5 text-[24px] leading-none font-semibold ${color}`}>
         {value}
         {unit ? <span className="ml-0.5 text-[14px] font-normal text-dim">{unit}</span> : null}
       </div>
       {hint ? <div className="mt-1.5 text-[13px] text-faint">{hint}</div> : null}
-    </Card>
+    </>
+  );
+  if (!onClick) return <Card className="px-4 py-3">{inner}</Card>;
+  return (
+    <button
+      onClick={onClick}
+      title={`查看${label}`}
+      className="cursor-pointer rounded-xl border border-line bg-panel px-4 py-3 text-left transition-colors hover:border-cyan/50 hover:bg-panel/80"
+    >
+      {inner}
+    </button>
   );
 }
 
@@ -158,7 +171,7 @@ export function Modal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#241708]/55 p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#04150e]/70 p-6" onClick={onClose}>
       <div
         className={`flex max-h-[86vh] w-full ${width} flex-col overflow-hidden rounded-xl border border-line2 bg-panel shadow-2xl`}
         onClick={(e) => e.stopPropagation()}
@@ -190,7 +203,7 @@ export function Drawer({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-[#241708]/45" onClick={onClose}>
+    <div className="fixed inset-0 z-40 flex justify-end bg-[#04150e]/60" onClick={onClose}>
       <div
         className="flex h-full w-[600px] max-w-[92vw] flex-col border-l border-line2 bg-panel2 shadow-2xl"
         onClick={(e) => e.stopPropagation()}

@@ -16,6 +16,27 @@ const QUICK = ['这周最该盯哪个单子？', '江州理工这单怎么打？
 /** 钉死请求的模型，避免上游映射变了、答得不一样。 */
 const DEFAULT_MODEL = 'deepseek-chat';
 
+/**
+ * 两套运行环境：
+ * - host：跑在 DSH 插件里，Key 由宿主持有，请求走同源 /dsh-workbench/api/chat；
+ * - direct：单文件 HTML（file:// 或静态托管）没有宿主，浏览器直连 DeepSeek，
+ *   Key 由使用者自己填，只存本机 localStorage，不上传、不写进文件。
+ */
+const DIRECT_URL = 'https://api.deepseek.com/chat/completions';
+const KEY_STORAGE = 'campus-sales-ai-key';
+
+const SYSTEM_PROMPT = [
+  '你是「校园集成销售工作台」的内置助手。',
+  '用户在做新建高校校区的智能化硬件与信息化硬件集成销售（安防、一卡通、网络、机房、智慧教室、广播等）。',
+  '你会拿到一份当前工作台的数据快照：商机（阶段/金额/胜率/竞品/下一步）、待办、报价汇总、即将到期的资料。',
+  '回答要求：',
+  '1) 中文，先给结论，再给依据，最后给 1-3 个具体可执行的下一步动作；',
+  '2) 金额一律换算成「万元」（例：1004 万），折扣用百分比；',
+  '3) 只使用快照里的数据，不要编造客户名、金额、人名；数据不足就直说缺什么；',
+  '4) 涉及报价时给出算式（设备 → 折后 → 施工/服务 → 税前 → 税 → 含税 → 毛利），便于用户核对；',
+  '5) 不要输出代码块和 Markdown 表格，用短句和数字列表，方便贴在微信里。',
+].join('\n');
+
 /** 把工作台数据压成一段短快照，随每次提问一起发给宿主。 */
 function buildContext(): string {
   const s = useStore.getState();
@@ -80,15 +101,55 @@ export default function AssistantPanel({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [hasKey, setHasKey] = useState<boolean | null>(null);
   const [servedModel, setServedModel] = useState<string | null>(null);
+  const [mode, setMode] = useState<'unknown' | 'host' | 'direct'>('unknown');
+  const [userKey, setUserKey] = useState('');
+  const [keyDraft, setKeyDraft] = useState('');
+  const [editingKey, setEditingKey] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // 先探宿主：探得到就走宿主，探不到（file:// / 静态托管）就转浏览器直连模式。
   useEffect(() => {
+    let alive = true;
     fetch('/dsh-workbench/api/health')
-      .then((r) => r.json())
-      .then((j) => setHasKey(j?.hasKey === true))
-      .catch(() => setHasKey(false));
+      .then((r) => {
+        if (!r.ok) throw new Error('no host');
+        return r.json();
+      })
+      .then((j: { hasKey?: boolean }) => {
+        if (!alive) return;
+        setMode('host');
+        setHasKey(j?.hasKey === true);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setMode('direct');
+        setHasKey(true);
+        let saved = '';
+        try {
+          saved = localStorage.getItem(KEY_STORAGE) ?? '';
+        } catch {
+          saved = '';
+        }
+        setUserKey(saved);
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
+
+  const saveKey = () => {
+    const v = keyDraft.trim();
+    if (v.length === 0) return;
+    try {
+      localStorage.setItem(KEY_STORAGE, v);
+    } catch {
+      /* 隐私模式下写不进去，本次会话仍可用 */
+    }
+    setUserKey(v);
+    setEditingKey(false);
+    setError(null);
+  };
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -97,6 +158,15 @@ export default function AssistantPanel({ onClose }: { onClose: () => void }) {
   const send = async (text: string) => {
     const q = text.trim();
     if (!q || busy) return;
+
+    const isDirect = mode === 'direct';
+    const key = userKey.trim();
+    if (isDirect && key.length === 0) {
+      setEditingKey(true);
+      setError('这个单文件版没有内置 Key。填入你自己的 DeepSeek API Key 就能用 AI（只存在这台电脑的浏览器里）。');
+      return;
+    }
+
     setError(null);
     setInput('');
     const next: Message[] = [...messages, { role: 'user', content: q }];
@@ -108,19 +178,35 @@ export default function AssistantPanel({ onClose }: { onClose: () => void }) {
     let acc = '';
 
     try {
-      const res = await fetch('/dsh-workbench/api/chat', {
+      const res = await fetch(isDirect ? DIRECT_URL : '/dsh-workbench/api/chat', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ messages: next, context: buildContext(), model: DEFAULT_MODEL }),
+        headers: isDirect
+          ? { 'content-type': 'application/json', authorization: `Bearer ${key}` }
+          : { 'content-type': 'application/json' },
+        body: JSON.stringify(
+          isDirect
+            ? {
+                model: DEFAULT_MODEL,
+                stream: true,
+                messages: [
+                  { role: 'system', content: `${SYSTEM_PROMPT}\n\n# 当前工作台数据快照\n${buildContext()}` },
+                  ...next,
+                ],
+              }
+            : { messages: next, context: buildContext(), model: DEFAULT_MODEL },
+        ),
         signal: controller.signal,
       });
 
       if (!res.ok || !res.body) {
-        const info = await res.json().catch(() => null);
-        if (res.status === 404) {
+        const info = (await res.json().catch(() => null)) as
+          | { message?: string; error?: { message?: string } }
+          | null;
+        if (isDirect && res.status === 401) throw new Error('Key 无效或已过期，点上面的「更换」重新填一个。');
+        if (res.status === 404 && !isDirect) {
           throw new Error('连不上 AI 接口：请从 DSH 左侧栏的「工作台」打开（本地 dev 端口没有这个接口）');
         }
-        throw new Error(info?.message ?? `接口返回 ${res.status}`);
+        throw new Error(info?.error?.message ?? info?.message ?? `接口返回 ${res.status}`);
       }
 
       const reader = res.body.getReader();
@@ -189,6 +275,47 @@ export default function AssistantPanel({ onClose }: { onClose: () => void }) {
           <X size={14} />
         </Btn>
       </div>
+
+      {mode === 'direct' ? (
+        <div className="shrink-0 border-b border-line bg-ink2/50 px-4 py-2">
+          {editingKey || userKey.length === 0 ? (
+            <div className="space-y-1.5">
+              <div className="text-[12.5px] text-dim">这个单文件版用你自己的 DeepSeek Key</div>
+              <div className="flex gap-1.5">
+                <input
+                  type="password"
+                  className="field min-w-0 flex-1"
+                  placeholder="sk-…"
+                  value={keyDraft}
+                  onChange={(e) => setKeyDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') saveKey();
+                  }}
+                />
+                <Btn variant="primary" size="sm" onClick={saveKey} disabled={keyDraft.trim().length === 0}>
+                  保存
+                </Btn>
+              </div>
+              <div className="text-[12px] leading-snug text-faint">
+                只存在这台电脑的浏览器里，不写进文件、不上传；费用走你自己的账号。
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-[12.5px] text-faint">
+              <span className="truncate">用自己的 Key（{userKey.slice(0, 5)}…{userKey.slice(-4)}）</span>
+              <button
+                className="ml-auto shrink-0 underline hover:text-dim"
+                onClick={() => {
+                  setKeyDraft(userKey);
+                  setEditingKey(true);
+                }}
+              >
+                更换
+              </button>
+            </div>
+          )}
+        </div>
+      ) : null}
 
       {hasKey === false ? (
         <div className="border-b border-amber/25 bg-amber/8 px-4 py-2 text-[13px] text-amber">
@@ -279,7 +406,7 @@ export default function AssistantPanel({ onClose }: { onClose: () => void }) {
             模型 {servedModel ?? DEFAULT_MODEL}
           </span>
           <span className="text-faint">·</span>
-          <span>数据在本机，回答由 DeepSeek 生成</span>
+          <span>{mode === 'direct' ? 'Key 在本机，数据直连 DeepSeek' : '数据在本机，回答由 DeepSeek 生成'}</span>
           {messages.length > 0 ? (
             <button className="ml-auto text-faint underline hover:text-dim" onClick={() => setMessages([])}>
               清空

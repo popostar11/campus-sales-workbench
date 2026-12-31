@@ -57,6 +57,12 @@ export function cnDate(iso: string): string {
   return `${dt.getMonth() + 1}月${dt.getDate()}日`;
 }
 
+/** '2026-11-06' → '2026年11月6日'（商机资料等需要明确年份的位置用） */
+export function cnDateFull(iso: string): string {
+  const dt = parseISO(iso);
+  return `${dt.getFullYear()}年${dt.getMonth() + 1}月${dt.getDate()}日`;
+}
+
 export function weekday(iso: string): string {
   return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][parseISO(iso).getDay()] ?? '';
 }

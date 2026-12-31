@@ -1,27 +1,30 @@
 @import 'tailwindcss';
 
 /*
- * 配色：土黄底 + 深墨字（用户指定方向：亮底、文字要清楚）。
- * 前景/背景是一组对比色：土黄沙地 #c9a674–#e3c9a0，字用近黑的暖墨 #231607，
- * 卡片对比度 12:1 左右，次要字也在 5:1 以上。
- * 抬高关系：ink（画布）< ink2（侧栏 / 顶栏）< panel（卡片）< panel2（抽屉 / 弹层）。
- * 注意：--color-cyan 仍是「主色」槽位名（全站 text-cyan / bg-cyan 都靠它），值是深赭。
+ * 配色：深绿底 + 白字（用户指定：文字用深绿色和白色）。
+ * 表面是一组深绿色阶 #0b3b2c → #186049，字用纯白 #ffffff，
+ * 次要字降到 #b6d2c4，卡片上白字对比度 10:1 以上，次要字 5:1 以上。
+ * 「深绿字」出现在反转元素上：主按钮白底 + 深绿字（bg-cyan text-ink）。
+ * 抬高关系：ink（画布）< ink2（侧栏 / 顶栏）< panel（卡片）< panel2（抽屉 / 输入框 / 弹层）。
+ * 注意：--color-cyan 仍是「主色」槽位名（全站 text-cyan / bg-cyan 都靠它），值是白，
+ * 因此 bg-cyan 即白色块，配 text-ink 就是深绿字。
  */
 @theme {
-  --color-ink: #d2b183;
-  --color-ink2: #ddbf94;
-  --color-panel: #e8cfa8;
-  --color-panel2: #f0dcbc;
-  --color-line: #b3925f;
-  --color-line2: #997a49;
-  --color-fg: #1a1005;
-  --color-dim: #3a2714;
-  --color-faint: #52381a;
-  --color-cyan: #64380d;
-  --color-amber: #7d4106;
-  --color-emerald: #235027;
-  --color-rose: #8a2a17;
-  --color-violet: #553166;
+  --color-ink: #0b3b2c;
+  --color-ink2: #0f4735;
+  --color-panel: #14523d;
+  --color-panel2: #186049;
+  --color-line: #22654c;
+  --color-line2: #2f7d5f;
+  --color-fg: #ffffff;
+  --color-dim: #d6e9df;
+  --color-faint: #b6d2c4;
+  --color-cyan: #ffffff;
+  --color-aqua: #35c6e8;
+  --color-amber: #ffc46b;
+  --color-emerald: #5fe0a8;
+  --color-rose: #ff8a73;
+  --color-violet: #c79be8;
 
   --font-sans: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
 }
@@ -42,12 +45,12 @@
   }
 
   ::selection {
-    background: rgba(122, 72, 20, 0.18);
+    background: rgba(255, 255, 255, 0.24);
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #b18d5c transparent;
+    scrollbar-color: #2f7d5f transparent;
   }
 
   ::-webkit-scrollbar {
@@ -56,14 +59,14 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #b18d5c;
+    background: #2f7d5f;
     border-radius: 9px;
     border: 2px solid transparent;
     background-clip: content-box;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #997345;
+    background: #41997a;
     background-clip: content-box;
   }
 
@@ -73,18 +76,19 @@
     font-family: inherit;
   }
 
+  /* 占位符压暗一档，避免和真实输入值混淆（对深绿底约 3.5:1，仅提示用途）。 */
   input::placeholder,
   textarea::placeholder {
-    color: var(--color-faint);
+    color: #86a898;
   }
 }
 
 @layer components {
-  /* 画布：土黄沙地，右上角一层更亮的暖光。 */
+  /* 画布：深绿林荫，左上角一层极淡的青光。 */
   .canvas {
     background:
-      radial-gradient(1100px 620px at 74% -10%, rgba(255, 240, 210, 0.55) 0%, rgba(255, 240, 210, 0) 62%),
-      linear-gradient(180deg, #e0c397 0%, #d2b183 45%, #c8a675 100%);
+      radial-gradient(1100px 620px at 22% -18%, rgba(120, 235, 185, 0.13) 0%, rgba(120, 235, 185, 0) 62%),
+      linear-gradient(180deg, #0e4534 0%, #0b3b2c 50%, #082e22 100%);
   }
 
   .field {
@@ -123,5 +127,112 @@
   .num {
     font-variant-numeric: tabular-nums;
     font-family: 'Bahnschrift', 'DIN Alternate', 'Segoe UI', var(--font-sans);
+  }
+}
+
+/*
+ * 打印视图（蓝图 M4）：屏幕上 .print-area 不可见（display:none），
+ * window.print() 时隐藏整个应用、只显示 .print-area，且强制白底深字（纸面可读）。
+ */
+.print-area {
+  display: none;
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .print-area {
+    display: block;
+    visibility: visible;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 10mm 8mm;
+    color: #101c16;
+    background: #fff;
+    font-size: 12px;
+  }
+
+  .print-area * {
+    visibility: visible;
+  }
+
+  .print-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: #0b3b2c;
+  }
+
+  .print-sub {
+    margin: 4px 0 12px;
+    color: #4a5a52;
+  }
+
+  .print-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .print-table th,
+  .print-table td {
+    border-bottom: 1px solid #d8ded9;
+    padding: 4px 6px;
+    text-align: left;
+  }
+
+  .print-table th {
+    background: #eef4f0;
+    font-weight: 600;
+  }
+
+  .print-table .num,
+  .print-totals .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .print-group {
+    background: #f3f7f4;
+    font-weight: 600;
+    color: #0b3b2c;
+  }
+
+  .print-subtotal {
+    font-weight: 600;
+  }
+
+  .print-totals {
+    width: 260px;
+    margin-top: 12px;
+    margin-left: auto;
+  }
+
+  .print-totals > div {
+    display: flex;
+    justify-content: space-between;
+    padding: 3px 0;
+  }
+
+  .print-grand {
+    border-top: 2px solid #0b3b2c;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0b3b2c;
+    margin-top: 4px;
+    padding-top: 6px;
+  }
+
+  .print-foot {
+    margin-top: 14px;
+    color: #6b7a72;
+    font-size: 11px;
   }
 }
